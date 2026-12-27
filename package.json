@@ -1,0 +1,19 @@
+{
+  "name": "seek-friend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "5-player mobile web card game (find-a-friend / 80fen), single-process Node + WebSocket, no database",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

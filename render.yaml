@@ -1,0 +1,16 @@
+# Render Blueprint：免费层 Node Web Service（页面 + WebSocket 同源，纯内存，无数据库/磁盘）
+# 用法：Dashboard → New + → Blueprint → 选本仓库 → Apply
+services:
+  - type: web
+    name: seek-friend
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: PORT
+        value: "10000"
