@@ -11,6 +11,8 @@
   --red: #e8534f;
   --green: #2fbf79;
   --blue: #4d9bff;
+  --card-w: 46px;
+  --card-step: 30px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -80,6 +82,11 @@ input { -webkit-appearance: none; appearance: none; }
 .chip.gold { background: rgba(245,196,81,.18); color: var(--gold); }
 .chip.red { background: rgba(232,83,79,.2); color: #ffb4b1; }
 
+/* ---------- 两栏容器（竖屏纵向、横屏左右） ---------- */
+.room-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.table-col { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.hand-col { display: flex; flex-direction: column; flex: 0 0 auto; }
+
 /* ---------- 座位 ---------- */
 .seats { display: flex; padding: 7px 8px; justify-content: space-between; }
 .seat { flex: 1; margin: 0 3px; min-width: 0; text-align: center; border-radius: 10px; padding: 5px 2px;
@@ -118,10 +125,14 @@ input { -webkit-appearance: none; appearance: none; }
 .status-line { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 8px 4px; min-height: 18px; }
 
 /* ---------- 手牌 ---------- */
-.hand-wrap { height: 96px; margin: 0 4px; overflow-x: auto; overflow-y: hidden;
+/* 牌保持可读尺寸，layoutHand() 按可用宽度把牌分成 1~4 行，并设 --card-step 控制每行重叠 */
+.hand-wrap { flex: 0 0 auto; margin: 0 4px; overflow-x: auto; overflow-y: auto;
   -webkit-overflow-scrolling: touch; }
-.hand { display: flex; align-items: flex-end; height: 92px; padding: 12px 10px 2px; width: -webkit-max-content; width: max-content; }
-.card { position: relative; flex: 0 0 46px; width: 46px; height: 66px; margin-left: -16px;
+.hand { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end;
+  row-gap: 8px; padding: 22px 6px 4px; min-width: 100%; width: -webkit-max-content; width: max-content; }
+.hand-row { display: flex; align-items: flex-end; justify-content: center; }
+.card { position: relative; flex: 0 0 var(--card-w); width: var(--card-w); height: 66px;
+  margin-left: calc(var(--card-step) - var(--card-w));
   border-radius: 7px; background: linear-gradient(160deg, #fff, #eef3fa); border: 1px solid #cdd7e4;
   box-shadow: 0 2px 5px rgba(0,0,0,.35); color: #16233a; padding: 3px 0 0 5px;
   font-weight: 700; font-size: 15px; line-height: 16px; transition: transform .12s ease; }
@@ -130,7 +141,7 @@ input { -webkit-appearance: none; appearance: none; }
 .card.red { color: #d03632; }
 .card.joker { color: #b8862c; font-size: 12px; padding-left: 4px; }
 .card.trump { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 2px 5px rgba(0,0,0,.35); }
-.card.selected { transform: translateY(-14px); border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 6px 10px rgba(0,0,0,.4); z-index: 2; }
+.card.selected { transform: translateY(-12px); border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 6px 10px rgba(0,0,0,.4); z-index: 2; }
 .card .badge { position: absolute; top: -9px; left: 50%; margin-left: -18px; width: 36px;
   font-size: 9px; text-align: center; color: var(--gold); white-space: nowrap; }
 
@@ -167,10 +178,53 @@ input { -webkit-appearance: none; appearance: none; }
 .overlay-btns .btn:last-child { margin-right: 0; }
 
 @media (max-height: 620px) {
-  .hand-wrap { height: 78px; }
-  .hand { height: 74px; padding-top: 6px; }
+  :root { --card-w: 40px; --card-step: 26px; }
   .card { height: 58px; font-size: 13px; }
+  .card .suit { font-size: 14px; line-height: 15px; }
+  .card.joker { font-size: 11px; }
+  .card.selected { transform: translateY(-8px); }
+  .card .badge { top: -5px; font-size: 8px; }
   .actionbar { min-height: 74px; }
-  .playarea { min-height: 70px; }
+  .playarea { min-height: 60px; }
   .seat-avatar { width: 22px; height: 22px; line-height: 22px; }
+}
+
+/* 横屏手机：顶栏通栏，下方左桌右牌两列，充分利用横向空间 */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --card-w: 46px; --card-step: 30px; }
+  #app { max-width: none; }
+  #room { padding-top: 0; }
+  .topbar { flex: 0 0 auto; padding: 2px 8px; }
+  .room-body { flex-direction: row; }
+  .topbar-row .btn-mini { padding: 3px 6px; font-size: 11px; }
+  .room-code { font-size: 13px; }
+  .infobar { margin-top: 2px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .chip { font-size: 10px; padding: 1px 5px; margin: 0 4px 0 0; white-space: nowrap; }
+  .table-col { position: relative; flex: 0 0 50%; width: 50%; min-height: 0; padding: 2px 4px;
+    border-right: 1px solid var(--line); }
+  .hand-col { flex: 0 0 50%; width: 50%; min-height: 0; }
+  .seats { padding: 3px 4px; }
+  .seat { padding: 2px 2px; margin: 0 2px; }
+  .seat-avatar { width: 18px; height: 18px; line-height: 18px; margin-bottom: 1px; font-size: 10px; }
+  .seat-name, .seat-meta { font-size: 9px; }
+  .seat-meta { margin-top: 0; }
+  .seat-tag { top: -4px; font-size: 8px; }
+  .reveal { position: absolute; z-index: 6; top: 48px; left: 0; right: 0; min-height: 0; pointer-events: none; }
+  .reveal-inner { padding: 2px 8px; }
+  .mini-card { width: 20px; height: 28px; font-size: 9px; line-height: 10px; padding: 1px 0 0 2px; }
+  .mini-card .s { font-size: 10px; }
+  #room .playarea { flex: 1 1 auto; min-height: 0; margin: 2px 4px; padding: 3px 5px; }
+  .status-line { font-size: 10px; min-height: 14px; padding: 1px 6px; }
+  .hand-wrap { flex: 1 1 auto; display: flex; flex-direction: column; margin: 0; }
+  .hand { flex: 1 1 auto; padding: 16px 4px 4px; row-gap: 6px; }
+  .card { height: 60px; font-size: 14px; }
+  .card .suit { font-size: 16px; line-height: 17px; }
+  .card.joker { font-size: 11px; }
+  .card.selected { transform: translateY(-8px); }
+  .card .badge { top: -7px; }
+  .actionbar { min-height: 0; padding: 3px 6px max(4px, env(safe-area-inset-bottom)); }
+  .action-hint { font-size: 10px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .action-row .btn { margin: 2px 4px 2px 0; padding: 5px 8px; font-size: 12px; }
+  .chips { margin: 1px 0 2px; }
+  .chip-btn { padding: 3px 7px; margin: 0 4px 3px 0; font-size: 11px; }
 }

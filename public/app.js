@@ -17,6 +17,41 @@
   function isPartnerCard(c, st) {
     return st.partnerSuit && st.partnerRankText && c.suit === st.partnerSuit && rankText(c.rank) === st.partnerRankText;
   }
+  // 与原项目 HandStrip.sortCards 同序：主牌组牌力降序，副牌按花色分组、组内点数降序；未定主时全按花色分组。
+  var SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3, J: 4 };
+  function suitOrder(c) { return SUIT_ORDER[c.suit]; }
+  function isMainCard(c, trump) {
+    return !!trump && (c.suit === 'J' || c.rank === 2 || c.suit === trump);
+  }
+  function handCardPower(c, trump) {
+    if (c.suit === 'J') return c.rank === 17 ? 100 : 99;
+    if (c.rank === 2) return c.suit === trump ? 90 : 80;
+    if (c.suit === trump) return c.rank;
+    return 0;
+  }
+  function sortHand(cards, trump) {
+    return cards.slice().sort(function (a, b) {
+      if (!trump) {
+        var sa = suitOrder(a), sb = suitOrder(b);
+        if (sa !== sb) return sa - sb;
+        var rd = b.rank - a.rank;
+        return rd !== 0 ? rd : a.id - b.id;
+      }
+      var ma = isMainCard(a, trump), mb = isMainCard(b, trump);
+      if (ma !== mb) return ma ? -1 : 1;
+      if (ma) {
+        var pa = handCardPower(a, trump), pb = handCardPower(b, trump);
+        if (pa !== pb) return pb - pa;
+        var msa = suitOrder(a), msb = suitOrder(b);
+        if (msa !== msb) return msa - msb;
+        return a.id - b.id;
+      }
+      var ssa = suitOrder(a), ssb = suitOrder(b);
+      if (ssa !== ssb) return ssa - ssb;
+      var srd = b.rank - a.rank;
+      return srd !== 0 ? srd : a.id - b.id;
+    });
+  }
   function store(key, val) {
     try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; }
     return val;
@@ -183,13 +218,42 @@
     });
     $('playarea').innerHTML = html + '</div>';
   }
-  function renderHand() {
-    var el = $('hand'), pos = el.scrollLeft;
+  // 牌保持可读尺寸，按可用宽度分成尽量少的行，保证每张牌露出足够辨认的宽度
+  function layoutHand() {
+    var el = $('hand'), wrap = el.parentNode;
+    if (!st || !st.myCards || !st.myCards.length) {
+      el.style.removeProperty('--card-step');
+      el.innerHTML = '<div class="empty-trick">暂无手牌</div>';
+      return;
+    }
+    var cards = sortHand(st.myCards, st.trumpSuit);
+    var cs = window.getComputedStyle(el);
+    var cardW = parseFloat(cs.getPropertyValue('--card-w')) || 46;
+    var minStep = cardW * 0.56; // 46px 牌约露出 26px，足够看清点数与花色
+    var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var avail = Math.max(160, (wrap.clientWidth || 360) - pad - 2);
+    var rows = 1, step = cardW, per = cards.length;
+    while (rows <= 4) {
+      per = Math.ceil(cards.length / rows);
+      step = Math.min(cardW, (avail - cardW) / (per - 1 || 1));
+      if (step >= minStep || per <= 1) break;
+      rows++;
+    }
+    step = Math.max(24, step);
+    el.style.setProperty('--card-step', step.toFixed(1) + 'px');
     var html = '';
-    st.myCards.forEach(function (c) { html += cardHtml(c, st); });
-    el.innerHTML = html || '<div class="empty-trick">暂无手牌</div>';
-    el.scrollLeft = pos;
+    for (var r = 0; r < rows; r++) {
+      var row = cards.slice(r * per, (r + 1) * per);
+      if (!row.length) break;
+      html += '<div class="hand-row">';
+      row.forEach(function (c) { html += cardHtml(c, st); });
+      html += '</div>';
+    }
+    var pos = wrap.scrollLeft;
+    el.innerHTML = html;
+    wrap.scrollLeft = pos;
   }
+  function renderHand() { layoutHand(); }
   function selectedCards() {
     return st.myCards.filter(function (c) { return selected[String(c.id)]; });
   }
@@ -423,10 +487,12 @@
   });
   $('overlay').addEventListener('click', function (ev) { if (ev.target === $('overlay')) closeOverlay(); });
 
-  // iOS Safari 地址栏收缩会改变 innerHeight，用 --vh 兜底 100vh
+  // iOS Safari 地址栏收缩会改变 innerHeight，用 --vh 兜底 100vh；视口变化时重算手牌
   function setVh() { document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px'); }
-  setVh(); window.addEventListener('resize', setVh);
-  window.addEventListener('orientationchange', function () { setTimeout(setVh, 300); });
+  function onViewportChange() { setVh(); if (st) layoutHand(); }
+  setVh(); window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', function () { onViewportChange(); setTimeout(onViewportChange, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
   setInterval(function () { if (st) renderStatus(); }, 1000);
   setInterval(function () { if (ws && ws.readyState === 1) sendMsg('ping'); }, 20000);
 

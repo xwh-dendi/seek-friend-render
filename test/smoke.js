@@ -1,31 +1,34 @@
 'use strict';
 // 端到端冒烟：真实启动服务，5 个 WebSocket 客户端（1 真人 + 4 机器人）打完一整局。
-// 运行：npm run smoke
+// 运行：npm run smoke / npm run smoke bot
+// 远端模式：SMOKE_URL=wss://xxx.trycloudflare.com/ws npm run smoke bot
+//   —— 不启动本地服务，连公网隧道打完整局（1 真人 + 4 机器人）
 const { spawn } = require('child_process');
 const http = require('http');
 const WebSocket = require('ws');
 const assert = require('assert');
 
-const HUMAN_COUNT = process.argv[2] === 'bot' ? 1 : 5;  // 默认 5 真人；'bot' 模式 = 1 真人 + 4 机器人
+const REMOTE_WS = process.env.SMOKE_URL || '';
+const HUMAN_COUNT = REMOTE_WS ? 1 : (process.argv[2] === 'bot' ? 1 : 5);  // 默认 5 真人；'bot' 模式 = 1 真人 + 4 机器人
 const PORT = 18765;
 const BASE = 'http://127.0.0.1:' + PORT;
-const WS = 'ws://127.0.0.1:' + PORT + '/ws';
-const child = spawn(process.execPath, ['src/server.js'], {
+const WS = REMOTE_WS || ('ws://127.0.0.1:' + PORT + '/ws');
+const child = REMOTE_WS ? null : spawn(process.execPath, ['src/server.js'], {
   cwd: require('path').join(__dirname, '..'),
   env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', BOT_THINK_MS: '60' }),
   stdio: ['ignore', 'pipe', 'pipe']
 });
-child.stderr.on('data', function (d) { process.stderr.write('[server] ' + d); });
+if (child) child.stderr.on('data', function (d) { process.stderr.write('[server] ' + d); });
 
 let finished = false;
-const deadline = setTimeout(function () { fail('整体超时（180s）'); }, 180000);
+const deadline = setTimeout(function () { fail('整体超时（' + (REMOTE_WS ? 240 : 180) + 's）'); }, REMOTE_WS ? 240000 : 180000);
 
 function fail(msg) {
   if (finished) return;
   finished = true;
   clearTimeout(deadline);
   console.error('SMOKE FAIL: ' + msg);
-  try { child.kill(); } catch (e) {}
+  try { if (child) child.kill(); } catch (e) {}
   process.exit(1);
 }
 function done(msg) {
@@ -33,7 +36,7 @@ function done(msg) {
   finished = true;
   clearTimeout(deadline);
   console.log('SMOKE PASS: ' + msg);
-  try { child.kill(); } catch (e) {}
+  try { if (child) child.kill(); } catch (e) {}
   process.exit(0);
 }
 function waitHealth(cb, n) {
@@ -222,7 +225,8 @@ function makeClient(name, token) {
   return c;
 }
 
-waitHealth(function () {
+function start() {
+  if (REMOTE_WS) console.log('  远端模式 → ' + WS);
   for (let i = 0; i < HUMAN_COUNT; i++) makeClient('p' + i, 'smoke-p' + i);
   // 'bot' 模式下其余 4 席由机器人补位：p0 建房后由 decide 自动 addBot
   setTimeout(function () {
@@ -235,4 +239,7 @@ waitHealth(function () {
   setTimeout(function () {
     if (!gameOverSeen) console.log('  进度：state=' + counters.state + ' 出牌=' + counters.play + ' 墩=' + counters.trickEnd);
   }, 30000);
-});
+}
+
+if (REMOTE_WS) start();
+else waitHealth(start);

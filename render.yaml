@@ -2,7 +2,7 @@
 #
 # ⚠️ 注意：Blueprint 入口本身可能要求先添加银行卡（蓝图可创建付费资源，
 #    Render 在 Apply 前会做支付方式预校验），这与本文件是否写 plan: free 无关。
-#    不想绑卡请走「New + → Web Service」手动创建，Instance Type 选 Free，
+#    不想绑卡请走「New + → Web Service」手动创建，表单里 Compute 选 Free，
 #    具体配置见 README.md。本文件仅给已绑卡/已通过校验的账号做一键部署用。
 # 用法：Dashboard → New + → Blueprint → 选本仓库 → Apply
 services:
